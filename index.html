@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#F9F8F4">
+    <title>Soul Sphere · 内在引力</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&display=swap" rel="stylesheet">
+
+    <style>
+        * { -webkit-tap-highlight-color: transparent; }
+        html { height: 100%; }
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #F9F8F4;
+            color: #2D2D2F;
+            min-height: 100vh;
+            min-height: 100dvh;
+            width: 100vw;
+            overflow-x: hidden;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        .noise-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            opacity: 0.05;
+            pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        }
+
+        .sphere-outer {
+            position: relative;
+            width: min(320px, 78vw);
+            height: min(320px, 78vw);
+            margin: 0 auto;
+            flex-shrink: 0;
+        }
+
+        .sphere-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            overflow: hidden;
+            box-shadow:
+                0 0 0 1px rgba(0, 0, 0, 0.06),
+                inset 0 0 50px rgba(255, 255, 255, 0.4),
+                0 16px 40px rgba(0, 0, 0, 0.05),
+                0 0 70px rgba(0, 0, 0, 0.03);
+            background: #F9F8F4;
+            transform: translateZ(0);
+            transition: transform 0.35s ease;
+        }
+
+        .sphere-wrapper.pulse { transform: scale(0.97); }
+
+        .sphere-boundary {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            pointer-events: none;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+        }
+
+        .sphere-blend {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            isolation: isolate;
+        }
+
+        .sphere-layer-pos {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        .sphere-layer-pos .sphere-layer {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .sphere-layer {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(52px);
+            mix-blend-mode: multiply;
+            opacity: 0.78;
+        }
+
+        .glass-controls {
+            background: rgba(249, 248, 244, 0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(0, 0, 0, 0.05);
+            padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+        }
+
+        .btn-minimal {
+            transition: all 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            min-height: 44px;
+        }
+        .btn-minimal:active {
+            transform: scale(0.94);
+            background: rgba(0,0,0,0.04);
+        }
+
+        .sphere-mini {
+            background: #F9F8F4;
+            box-shadow: inset 0 0 6px rgba(0,0,0,0.04);
+        }
+        .sphere-mini-layer {
+            filter: blur(6px);
+            mix-blend-mode: multiply;
+            opacity: 0.8;
+        }
+
+        .today-tags {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 0.35rem;
+        }
+        .today-tag {
+            font-size: 0.65rem;
+            padding: 0.2rem 0.5rem;
+            border-radius: 9999px;
+            background: rgba(0,0,0,0.05);
+            color: #5a5a5a;
+            border: 1px solid rgba(0,0,0,0.06);
+        }
+    </style>
+</head>
+<body x-data="sphereApp">
+
+    <div class="noise-overlay"></div>
+
+    <header class="pt-[max(1.5rem,env(safe-area-inset-top))] px-4 sm:px-6 flex justify-between items-center z-10 flex-shrink-0">
+        <div>
+            <p class="text-[10px] tracking-[0.25em] uppercase text-gray-400 mb-1">Daily Aura</p>
+            <h1 class="text-xl sm:text-2xl font-light text-gray-800 tracking-wide">内在引力</h1>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-3">
+            <span class="text-[10px] text-gray-400 tabular-nums hidden sm:inline" x-text="todayLabel"></span>
+            <button type="button" @click="openHistory()" class="w-9 h-9 sm:w-8 sm:h-8 rounded-full border border-gray-200 flex items-center justify-center text-gray-400 hover:border-gray-300 hover:text-gray-600 transition-colors touch-manipulation" aria-label="历史">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            </button>
+            <div class="w-9 h-9 sm:w-8 sm:h-8 rounded-full border border-gray-200 flex items-center justify-center">
+                <span class="text-xs font-mono text-gray-400" x-text="layers.length">0</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 flex flex-col justify-center items-center relative z-0 px-4 py-4 min-h-0">
+        <div class="sphere-outer" :class="{ 'pulse': isPulsing }">
+            <div class="sphere-wrapper">
+                <div class="sphere-boundary"></div>
+                <div class="sphere-blend">
+                    <template x-if="layers.length === 0">
+                        <div class="sphere-layer-pos" style="top:50%;left:50%;width:85%;height:85%">
+                            <div class="sphere-layer" style="background-color:#E8D5C4; opacity:0.5"></div>
+                        </div>
+                    </template>
+                    <template x-for="layer in layers" :key="layer.id">
+                        <div class="sphere-layer-pos"
+                             :style="'top:'+layer.top+'%;left:'+layer.left+'%;width:'+layer.size+'%;height:'+layer.size+'%'">
+                            <div class="sphere-layer" :style="'background-color:'+layer.color"></div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+
+        <p class="text-[10px] text-gray-400 mt-3 sm:mt-4" x-show="layers.length > 0">今日已选</p>
+        <div class="today-tags mt-1.5 max-w-[90vw] sm:max-w-md" x-show="layers.length > 0">
+            <template x-for="layer in layers" :key="layer.id">
+                <span class="today-tag" x-text="layer.name"></span>
+            </template>
+        </div>
+    </main>
+
+    <div class="glass-controls rounded-t-[2rem] sm:rounded-t-[3rem] px-4 sm:px-8 pt-6 pb-6 z-20 flex-shrink-0">
+        <div class="grid grid-cols-5 gap-3 sm:gap-4">
+            <template x-for="item in activities" :key="item.name">
+                <button @click="injectColor(item)" class="flex flex-col items-center gap-2 btn-minimal py-2 rounded-xl touch-manipulation">
+                    <div class="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full shadow-sm ring-2 ring-white/80 flex-shrink-0" :style="'background-color:'+item.color"></div>
+                    <span class="text-[9px] sm:text-[10px] text-gray-500 font-medium tracking-wider leading-tight" x-text="item.name"></span>
+                </button>
+            </template>
+        </div>
+        <div class="mt-6 flex justify-center gap-4">
+            <button @click="clearColors()" class="text-[11px] text-gray-400 hover:text-red-400 transition-colors tracking-widest uppercase border-b border-transparent hover:border-red-200 pb-0.5 touch-manipulation">重置光球</button>
+        </div>
+    </div>
+
+    <div x-show="historyOpen" x-transition class="fixed inset-0 z-40 bg-black/25" @click="historyOpen = false" style="display:none"></div>
+    <aside x-show="historyOpen" x-transition x-cloak
+           class="fixed right-0 top-0 bottom-0 z-50 w-[min(300px,88vw)] bg-[#F9F8F4]/98 backdrop-blur-xl border-l border-gray-200/80 shadow-xl flex flex-col"
+           style="display:none" @click.outside="historyOpen = false">
+        <div class="p-4 sm:p-5 border-b border-gray-200/60 flex justify-between items-center flex-shrink-0">
+            <h2 class="text-sm font-medium text-gray-700 tracking-wide">往日光球</h2>
+            <button type="button" @click="historyOpen = false" class="w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-200/60 transition-colors touch-manipulation" aria-label="关闭">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="flex-1 overflow-y-auto p-4">
+            <template x-if="historyEntries.length === 0">
+                <p class="text-xs text-gray-400 text-center py-12">暂无历史记录</p>
+            </template>
+            <ul class="space-y-1" x-show="historyEntries.length > 0">
+                <template x-for="entry in historyEntries" :key="entry.key">
+                    <li class="flex items-center gap-3 py-3 px-3 rounded-xl hover:bg-black/[0.03] active:bg-black/[0.05] transition-colors">
+                        <template x-if="entry.layers && entry.layers.length">
+                            <div class="relative w-10 h-10 rounded-full overflow-hidden flex-shrink-0 sphere-mini">
+                                <template x-for="layer in (entry.layers || [])" :key="layer.id">
+                                    <div class="absolute rounded-full sphere-mini-layer"
+                                         :style="'background-color:'+layer.color+';width:'+(layer.size||72)+'%;height:'+(layer.size||72)+'%;top:'+(layer.top||14)+'%;left:'+(layer.left||14)+'%'"></div>
+                                </template>
+                            </div>
+                        </template>
+                        <template x-if="!entry.layers || !entry.layers.length">
+                            <div class="w-10 h-10 rounded-full bg-gray-100 border border-gray-200 flex-shrink-0"></div>
+                        </template>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs text-gray-500 tabular-nums" x-text="entry.label"></p>
+                            <p class="text-[11px] text-gray-600 truncate" x-text="entry.activityText || ''"></p>
+                        </div>
+                    </li>
+                </template>
+            </ul>
+        </div>
+    </aside>
+
+    <script>
+        document.addEventListener('alpine:init', function() {
+            Alpine.data('sphereApp', function() {
+                const STORAGE_KEY = 'soul-sphere-daily';
+                const todayK = (function() {
+                    var d = new Date();
+                    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                })();
+
+                function positionForIndex(index, total) {
+                    var angle = (index / Math.max(total, 1)) * Math.PI * 2 - Math.PI / 2;
+                    var r = 18 + (index % 3) * 6;
+                    return {
+                        left: 50 + Math.cos(angle) * r,
+                        top: 50 + Math.sin(angle) * r,
+                        size: 72 + (index % 5) * 5
+                    };
+                }
+
+                return {
+                    layers: [],
+                    lastAction: '',
+                    isPulsing: false,
+                    historyOpen: false,
+                    historyEntries: [],
+                    todayKey: todayK,
+                    todayLabel: (function() {
+                        var p = todayK.split('-').map(Number);
+                        return p[1] + '月' + p[2] + '日';
+                    })(),
+
+                    activities: [
+                        { name: '早睡', color: '#E8D5C4' },
+                        { name: '瑜伽', color: '#F5A9B8' },
+                        { name: '冥想', color: '#CBB5D6' },
+                        { name: '游泳', color: '#7EB8C4' },
+                        { name: '爬山', color: '#A8C97D' },
+                        { name: '读书', color: '#F7C88A' },
+                        { name: '旅行', color: '#FBF49E' },
+                        { name: '电影', color: '#E5B8D0' },
+                        { name: '运动', color: '#E89B8A' },
+                        { name: '学习', color: '#9BB8E0' }
+                    ],
+
+                    openHistory: function() {
+                        this.historyOpen = true;
+                        try {
+                            var raw = localStorage.getItem(STORAGE_KEY);
+                            var data = raw ? JSON.parse(raw) : {};
+                            var key = this.todayKey;
+                            this.historyEntries = Object.entries(data)
+                                .filter(function(kv) { return kv[0] !== key; })
+                                .sort(function(a, b) { return b[0].localeCompare(a[0]); })
+                                .slice(0, 36)
+                                .map(function(kv) {
+                                    var k = kv[0], v = kv[1];
+                                    var p = k.split('-').map(Number);
+                                    var names = (v.activityNames || (v.layers || []).map(function(l) { return l.name; }) || []).join(' · ');
+                                    return { key: k, label: p[1] + '月' + p[2] + '日', activityText: names, layers: v.layers, activityNames: v.activityNames };
+                                });
+                        } catch (e) { this.historyEntries = []; }
+                    },
+
+                    init: function() {
+                        var self = this;
+                        var saved = null;
+                        try {
+                            var raw = localStorage.getItem(STORAGE_KEY);
+                            if (raw) {
+                                var data = JSON.parse(raw);
+                                saved = data[self.todayKey] || null;
+                            }
+                        } catch (e) {}
+                        if (saved && saved.layers && saved.layers.length) {
+                            this.layers = saved.layers;
+                        }
+                    },
+
+                    saveToday: function() {
+                        try {
+                            var raw = localStorage.getItem(STORAGE_KEY);
+                            var data = raw ? JSON.parse(raw) : {};
+                            data[this.todayKey] = {
+                                layers: this.layers,
+                                activityNames: this.layers.map(function(l) { return l.name; })
+                            };
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                        } catch (e) {}
+                    },
+
+                    injectColor: function(item) {
+                        var count = this.layers.length;
+                        var pos = positionForIndex(count, count + 1);
+                        this.layers.push({
+                            id: Date.now(),
+                            color: item.color,
+                            name: item.name,
+                            size: pos.size,
+                            top: pos.top,
+                            left: pos.left
+                        });
+                        this.lastAction = item.name;
+                        this.isPulsing = true;
+                        var self = this;
+                        setTimeout(function() { self.isPulsing = false; }, 300);
+                        this.saveToday();
+                        if (navigator.vibrate) navigator.vibrate(15);
+                    },
+
+                    clearColors: function() {
+                        this.layers = [];
+                        this.lastAction = '已重置';
+                        this.saveToday();
+                        if (navigator.vibrate) navigator.vibrate([10, 50, 10]);
+                    }
+                };
+            });
+        });
+    </script>
+</body>
+</html>
